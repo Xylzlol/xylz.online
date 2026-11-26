@@ -215,6 +215,9 @@
         evaluate(now);
       },
       estimate() { return est; },
+      // the net reads the pointer: before the pointer has moved there is no estimate, only the
+      // start value above (the middle of a default screen), which is not a reading and is not shown
+      ready() { return mix !== null; },
       mixture() { return mix; },
       // the mixture's density at a page point, for drawing the belief
       densityAt(x, y) {

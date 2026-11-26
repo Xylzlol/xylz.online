@@ -1286,7 +1286,8 @@
       // the page shows the glow layer only while some LED glows
       const glowOn = S.glowCount > 0;
       if (glowOn !== S.glowOn) { S.glowOn = glowOn; notify({ type: "glow", on: glowOn }); }
-      notify({ type: "committed", rowStart: S.rowStart });
+      // masks: how many times the page has sent the name so far (0: this frame was drawn without it)
+      notify({ type: "committed", rowStart: S.rowStart, masks: S.masksRev || 0 });
     }
 
     // the fluid's margins for a list of rows, until the time runs out; a row's margins hold while

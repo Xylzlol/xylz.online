@@ -5,6 +5,15 @@
   font-stretch: 62% 125%;
   font-display: swap;
 }
+/* The same file for the name alone, which waits for the face instead of swapping: the name is
+   never set large in a system font, not even for a moment. */
+@font-face {
+  font-family: "Archivo Name";
+  src: url("fonts/archivo-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+}
 
 /* Fields: the whole page is one field at a time, cut hard, never faded.
    --bokeh is the out-of-focus light far behind the page in that field. */
@@ -188,12 +197,15 @@ body::before {
   opacity: 0;
 }
 .wall.glow-on .wall-bloom { opacity: 1; }
-.wall-on body::before { display: none; }
+/* The wall takes over from its first drawn frame that holds the name (.wall-live), not from the
+   moment it is set up: until then the page keeps its own LED name and the CSS dot screen, so the
+   name is never missing while the worker starts. */
+.wall-live body::before { display: none; }
 /* with the wall on, the gaps between cells are drawn by the wall itself (the wall-gaps layer), so they
    pour with the cells; the page background only shows outside the panel */
-:root.wall-on { background: var(--gap); }
-.wall-on .name-dots,
-.wall-on .name-bloom { visibility: hidden; }
+:root.wall-live { background: var(--gap); }
+.wall-live .name-dots,
+.wall-live .name-bloom { visibility: hidden; }
 
 /* ---------- rail: a fixed frame on the right that says where you are ---------- */
 
@@ -240,16 +252,37 @@ body::before {
 /* ---------- stage ---------- */
 
 .stage {
+  /* The first screen's vertical rhythm, named once, because the name's width is worked out from
+     what it leaves (see .name). */
+  --note-top: clamp(14px, 2.4vh, 26px);
+  --name-gap: clamp(8px, 3vh, 40px);
+  --caption-gap: clamp(22px, 3.5vh, 40px);
+  --targets-gap: clamp(40px, 7vh, 96px);
+  /* the caption's line and the row of destinations, whose longest note takes two lines here */
+  --row: 136px;
+  /* The height left for the name: the screen less the padding, the three gaps and that row. On a
+     short screen the bottom padding may give up half of itself before the name gives up width, so
+     the destinations always end at least half a gutter above the fold. */
+  --name-room: calc(100svh - 1.5 * var(--gutter) - var(--name-gap) - var(--caption-gap) - var(--targets-gap) - var(--row));
   min-height: 100svh;
   padding: var(--gutter);
   padding-right: calc(var(--gutter) + 110px);
   display: grid;
   grid-template-rows: auto auto 1fr;
 }
+/* from here up every destination's note fits on one line */
+@media (min-width: 1360px) {
+  .stage { --row: 114px; }
+}
+/* Where the name is narrow enough for its l to stand under the demonlist callout (under 740px
+   wide: a narrow window, or a short one), the name starts below the callout: 59px tall, 12px of air. */
+@media (min-width: 861px) and (max-width: 1000px), (min-width: 861px) and (max-height: 640px) {
+  .stage { --name-gap: max(clamp(8px, 3vh, 40px), calc(var(--note-top) + 71px - var(--gutter))); }
+}
 
 .caption {
   width: fit-content;
-  margin: clamp(22px, 3.5vh, 40px) 0 0;
+  margin: var(--caption-gap) 0 0;
   font-size: clamp(1rem, 1.25vw, 1.2rem);
   font-weight: 700;
   font-stretch: 112%;
@@ -258,17 +291,33 @@ body::before {
 
 .name {
   position: relative;
-  margin: clamp(8px, 3vh, 40px) 0 0;
-  /* short screens: keep the destinations in the first viewport */
-  width: min(100%, 74vw, max(300px, calc((100svh - 330px) * 2.8)));
+  margin: var(--name-gap) 0 0;
+  /* The name gives up width before the destinations give up the fold. Its box is 0.4427 as tall as
+     it is wide (Archivo 900, from the top of the l to the tail of the y), so the height left over
+     for it sets its width: 1 / 0.4427 = 2.259. */
+  width: min(100%, 74vw, max(300px, calc(var(--name-room) * 2.259)));
   line-height: 0.8;
+  container-type: inline-size;
 }
 .name-text {
   display: block;
+  font-family: "Archivo Name", "Archivo", system-ui, sans-serif;
   font-size: clamp(4.5rem, 20vw, 6rem);
   font-weight: 900;
   font-stretch: 100%;
   letter-spacing: -0.03em;
+}
+/* Until the wall draws it (and without JavaScript) the name is plain Archivo 900 in the very place
+   and size the LED name takes, so nothing on the stage moves when the wall takes over. "xylz" set
+   at 1em is 2.153em wide; its ink runs 0.734em above the baseline and 0.219em below; at a
+   line-height of 0.8 the baseline sits 0.734em down the box. */
+@supports (font-size: 1cqi) {
+  .name-text {
+    height: 0.953em;
+    font-size: calc(100cqi / 2.153);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
 }
 .name-dots,
 .name-bloom { display: none; }
@@ -294,7 +343,7 @@ body::before {
 .targets {
   align-self: end;
   list-style: none;
-  margin: clamp(40px, 7vh, 96px) 0 0;
+  margin: var(--targets-gap) 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -326,6 +375,9 @@ body::before {
   color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
+
+/* the outward arrow stays with the word before it: it never starts a line by itself */
+.t-end { white-space: nowrap; }
 
 .ext {
   width: 0.7em;
@@ -422,6 +474,9 @@ h2 {
   font-size: 1.125rem;
   font-weight: 700;
 }
+/* short paragraphs and titles break into lines of even length, never leaving one word behind */
+.result-lead,
+.tally { text-wrap: balance; }
 
 .reports {
   list-style: none;
@@ -434,6 +489,15 @@ h2 {
   border-top: var(--line) solid var(--ink);
 }
 .reports li:last-child .report { border-bottom: var(--line) solid var(--ink); }
+/* a result whose reports are not public yet: same rows, each title a redaction bar (no title text in the page) */
+.work-grid + .work-grid { margin-top: clamp(48px, 7vw, 96px); }
+.redacted .r-title i {
+  display: block;
+  width: var(--w);
+  height: 0.9em;
+  margin: 0.25em 0 0.4em;
+  background: var(--ink);
+}
 .r-meta {
   display: block;
   font-size: 0.9375rem;
@@ -455,6 +519,7 @@ h2 {
   font-weight: 600;
   line-height: 1.3;
   text-wrap: pretty;
+  text-wrap: balance;
 }
 
 /* ---------- close ---------- */
@@ -492,60 +557,60 @@ h2 {
 .source .target:hover,
 .source .target:focus-visible { color: var(--ink); }
 
-/* Where the demonlist went (see .list-note): the list's own button
-   (xylz.online/list's .button-54: Open Sans caps spaced 2px, a 3px black border, #F0F0F0, a shadow
-   stepped out 1 to 5px, grey on hover, pressed flat), with its pixel banana. It keeps those colours
-   in every field, a piece of the other site. */
-.list-button img { image-rendering: pixelated; }
-.list-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: "Open Sans", Arial, sans-serif;
-  font-size: 14px;
-  font-weight: 400;
-  font-stretch: 100%;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  text-decoration: none;
-  color: #000;
-  background: #F0F0F0;
-  border: 3px solid #000;
-  padding: 0.25em 0.5em;
-  box-shadow: 1px 1px 0 0 #000, 2px 2px 0 0 #000, 3px 3px 0 0 #000, 4px 4px 0 0 #000, 5px 5px 0 0 #000;
-  transition: background 0.5s;
-}
-@media (hover: hover) {
-  a.list-button:hover { background: rgb(200, 200, 205); }
-}
-a.list-button:active { box-shadow: none; top: 5px; left: 5px; }
-a.list-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; }
+/* ---------- the demonlist callout ---------- */
 
-/* the demonlist moved to /list: for anyone looking for it, a note in the empty corner above the
-   name, without moving anything */
+/* The demonlist moved to /list. For anyone looking for it, a callout in the empty corner above the
+   name, in the list's own look since 2026-11-05 (dark, with its banana yellow and its pixel
+   banana): it keeps those colours in every field, a piece of the other site. On wide screens it
+   floats in the corner without moving anything; at 860px and below it takes a row of its own
+   (see the small screens section). */
 .list-note {
   position: absolute;
-  top: clamp(14px, 2.4vh, 26px);
+  top: var(--note-top);
   left: var(--gutter);
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 1rem;
+}
+.list-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid #2f2f37;
+  border-radius: 12px;
+  background: #1b1b1f;
+  color: #ececef;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-stretch: 100%;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.list-callout img { flex: 0 0 auto; image-rendering: pixelated; }
+.lc-text { display: flex; flex-direction: column; gap: 2px; }
+.lc-q { font-size: 15px; font-weight: 700; color: #fff; }
+.lc-a { font-size: 13px; font-weight: 400; color: #a6a6ae; }
+.lc-a b { font-weight: 600; color: #ececef; }
+.lc-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: #f4cc3a;
+  color: #141414;
+  font-size: 14px;
   font-weight: 700;
-  font-stretch: 112%;
-  line-height: 1.3;
+  white-space: nowrap;
 }
-.list-note .list-button {
-  font-size: 11px;
-  border-width: 2px;
-  padding: 0.2em 0.5em;
-  box-shadow: 1px 1px 0 0 #000, 2px 2px 0 0 #000, 3px 3px 0 0 #000;
+.lc-go svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+@media (hover: hover) {
+  .list-callout:hover { border-color: #f4cc3a; }
+  .list-callout:hover .lc-go { background: #ffd94f; }
 }
-.list-note a.list-button:active { top: 3px; left: 3px; }
+.list-callout:focus-visible { outline: 2px solid #f4cc3a; outline-offset: 4px; }
 
 /* ---------- tracker: the near plane ---------- */
 
@@ -805,23 +870,46 @@ main { position: relative; z-index: 1; }
 /* ---------- small screens ---------- */
 
 @media (max-width: 860px) {
-  /* the name sits near the top here: the stage makes room for the demonlist note (up to two lines) */
-  .stage:has(.list-note) { padding-top: calc(var(--gutter) + 52px); }
   .rail { display: none; }
-  .stage { padding-right: var(--gutter); }
+  /* The demonlist callout takes a row of its own here, so the stage makes exactly the room the
+     callout needs however its text wraps. The name still shrinks with the height (a phone on its
+     side, a short window): what it has left is the screen less the callout's row (59px and 12px
+     under it), the gaps, the caption's line, two rows of destinations (184px) and half the bottom
+     padding. */
+  .stage {
+    --targets-gap: clamp(24px, 7vh, 96px);
+    --name-room: calc(100svh - var(--note-top) - 71px - var(--name-gap) - var(--caption-gap) - 21px - var(--targets-gap) - 184px - 0.5 * var(--gutter));
+    padding: var(--note-top) var(--gutter) var(--gutter);
+    grid-template-rows: auto auto auto 1fr;
+  }
+  .list-note { position: static; margin-bottom: 12px; }
   .work,
   .close { padding: var(--step) var(--gutter); }
-  /* short screens (a phone on its side): the name shrinks with the height, so the destinations
-     stay in the first view */
-  .name { width: min(100%, max(240px, calc((100svh - 280px) * 2.8))); }
+  .name { width: min(100%, max(240px, calc(var(--name-room) * 2.259))); }
   .targets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .work-grid { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 520px) {
+  /* the callout spans the screen, 12px from its edges, and says only where the list is */
+  .list-note { margin-inline: calc(12px - var(--gutter)); }
+  .list-callout { width: 100%; gap: 10px; }
+  .lc-a { display: none; }
+  .lc-go { margin-left: auto; }
+}
 @media (max-width: 420px) {
-  /* the demonlist note wraps to two lines here */
-  .stage:has(.list-note) { padding-top: calc(var(--gutter) + 70px); }
+  /* one column: four stacked destinations (340px, one of them with a two-line note) */
+  .stage {
+    --targets-gap: clamp(20px, 5vh, 96px);
+    --name-room: calc(100svh - var(--note-top) - 72px - var(--name-gap) - var(--caption-gap) - 21px - var(--targets-gap) - 340px - 0.5 * var(--gutter));
+  }
   .targets { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
   .targets .target { padding-bottom: 14px; }
+}
+@media (max-width: 360px) {
+  /* the narrowest phones: the callout's question stays on two lines */
+  .list-callout { gap: 8px; padding: 9px 8px 9px 10px; }
+  .lc-q { font-size: 14px; }
+  .lc-go { padding: 9px 10px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

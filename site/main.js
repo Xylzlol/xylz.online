@@ -358,53 +358,92 @@
     return ghosts[i];
   }
 
-  function placeSay(a, box) {
-    lockSay.style.transform = "";
-    if (!a) {
-      // no wire: print inside the lock's top-right corner, in the target's empty side
-      lockSay.style.left = `${box.x + box.w - 12}px`;
-      lockSay.style.top = `${box.y + 12}px`;
-      lockSay.style.transform = "translateX(-100%)";
-      return;
+  // does the segment p-q pass through the rectangle r (Liang-Barsky clip)?
+  function segHits(p, q, r) {
+    let t0 = 0, t1 = 1;
+    const dx = q.x - p.x, dy = q.y - p.y;
+    for (const [pp, qq] of [[-dx, p.x - r.x], [dx, r.x + r.w - p.x], [-dy, p.y - r.y], [dy, r.y + r.h - p.y]]) {
+      if (pp === 0) { if (qq < 0) return false; continue; }
+      const t = qq / pp;
+      if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+      else { if (t < t0) return false; if (t < t1) t1 = t; }
     }
-    // the caption sits on the side of the tracked point the wire does not leave from
-    if (a.kind === "end") {
-      lockSay.style.left = `${a.x + 14}px`;
-      lockSay.style.top = `${a.y - 24}px`;
-    } else if (a.kind === "drop") {
-      lockSay.style.left = `${a.x + 14}px`;
-      lockSay.style.top = `${a.y + 4}px`;
-    } else {
-      const goesRight = a.end.x > a.x + 4;
-      const w = lockSay.offsetWidth;
-      const left = goesRight ? a.x - 14 - w : a.x + 14;
-      // printed in open field: below the lowest lit cell it would otherwise sit on, clear of its bleed
-      const clear = dots.litBottom(left - 8, left + w + 8) + 16;
-      lockSay.style.top = `${Math.max(a.y + 14, clear)}px`;
-      lockSay.style.left = `${left}px`;
-    }
+    return true;
   }
 
-  /* The caption must be readable: if its spot overlaps any block of text or the name (it can at
-     high zoom), it moves into the lock box's own top-right corner. */
-  const SAY_OBSTACLES = ".caption, .list-note, .targets li, h2, .result, .report, .close-links li, .source, .rail";
-  function keepSayClear(box) {
-    const r = lockSay.getBoundingClientRect();
-    const me = { x: r.left - 4, y: r.top - 4, w: r.width + 8, h: r.height + 8 };
-    const hit = (o) => me.x < o.right && me.x + me.w > o.left && me.y < o.bottom && me.y + me.h > o.top;
-    let blocked = [...document.querySelectorAll(SAY_OBSTACLES)].some((el) => !el.contains(current) && !current.contains(el) && hit(el.getBoundingClientRect()));
-    // the name counts as an obstacle only where its cells are really lit, not its bounding box
-    if (!blocked) {
-      const lb = dots.litBottom(me.x + scrollX, me.x + me.w + scrollX);
-      if (Number.isFinite(lb) && me.y + scrollY < lb + 6) {
-        const nb = dots.bounds && dots.bounds();
-        blocked = !!nb && me.y + scrollY > nb.y; // inside the name's rows and above its lowest lit cell there
+  // where an element's own words are (document px): each line of each run of text, not its box
+  function wordRects(el) {
+    const out = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.data.trim()) continue;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (r.width > 1) out.push({ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
       }
     }
-    if (!blocked) return;
-    lockSay.style.left = `${box.x + box.w - 12}px`;
-    lockSay.style.top = `${box.y + 12}px`;
-    lockSay.style.transform = "translateX(-100%)";
+    return out;
+  }
+
+  /* The caption must be readable and stand in open field. A spot for it (document px) is clear
+     when it stays on the page and keeps off every other block of text, the locked target's own
+     words, the rail, the name's lit cells (only where cells are really lit, not the name's
+     bounding box) and the wire. */
+  const SAY_OBSTACLES = ".caption, .list-note, .targets li, h2, .result, .report, .close-links li, .source, .rail";
+  function sayObstacles() {
+    const obs = wordRects(current);
+    for (const el of document.querySelectorAll(SAY_OBSTACLES)) {
+      if (el.contains(current) || current.contains(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width) obs.push({ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
+    }
+    return obs;
+  }
+  function sayClear(x, y, w, h, a, obs) {
+    if (x < 4 || y < 4 || x + w > root.clientWidth - 4) return false;
+    // 8px of air to any other text (closer than that, two lines read as one block), 6px to the
+    // name's lit cells and to the wire
+    const air = (d) => ({ x: x - d, y: y - d, w: w + d * 2, h: h + d * 2 });
+    const t = air(8);
+    if (obs.some((o) => t.x < o.x + o.w && t.x + t.w > o.x && t.y < o.y + o.h && t.y + t.h > o.y)) return false;
+    const n = air(6);
+    if (dots.litIn(n.x, n.y, n.x + n.w, n.y + n.h)) return false;
+    if (a && segHits(a, a.end, n)) return false;
+    return true;
+  }
+
+  /* Where the caption prints. First beside the tracked point, on the side the wire does not leave
+     from (in a section: at the heading's end, or under it). Where that spot is taken (on narrower
+     screens the line under the name is in the way), the other side of the tracked point; then the
+     lock's own box: above its top edge, at the end the wire does not land on; inside its top-right
+     corner; under it. Without a wire (860px and below) the corner inside the box comes first. The
+     first clear spot wins, so the caption never prints over the target's own name. */
+  function placeSay(a, box) {
+    lockSay.style.transform = "";
+    const w = lockSay.offsetWidth, h = lockSay.offsetHeight || 13;
+    const spots = [];
+    if (a && a.kind === "end") spots.push([a.x + 14, a.y - 24]);
+    else if (a && a.kind === "drop") spots.push([a.x + 14, a.y + 4]);
+    else if (a) {
+      const goesRight = a.end.x > a.x + 4;
+      for (const left of goesRight ? [a.x - 14 - w, a.x + 14] : [a.x + 14, a.x - 14 - w]) {
+        // printed in open field: below the lowest lit cell it would otherwise sit on, clear of its bleed
+        spots.push([left, Math.max(a.y + 14, dots.litBottom(left - 8, left + w + 8) + 16)]);
+      }
+    }
+    const inside = [box.x + box.w - 12 - w, box.y + 12];
+    const above = box.y - h - 12;
+    const wireOnRight = !!a && a.end.x > box.x + box.w / 2;
+    const over = wireOnRight ? [[box.x, above], [box.x + box.w - w, above]] : [[box.x + box.w - w, above], [box.x, above]];
+    const under = [box.x, box.y + box.h + 12];
+    if (a) spots.push(...over, inside, under);
+    else spots.push(inside, ...over, under);
+    // with nowhere clear (it can happen at high zoom), the corner inside the box, as before
+    const obs = sayObstacles();
+    const [x, y] = spots.find((s) => sayClear(s[0], s[1], w, h, a, obs)) || inside;
+    lockSay.style.left = `${Math.round(x)}px`;
+    lockSay.style.top = `${Math.round(y)}px`;
   }
 
   function place() {
@@ -419,7 +458,6 @@
     const a = anchorFor(current, box);
     if (a) segment(a, a.end);
     placeSay(a, box);
-    keepSayClear(box);
 
     // the network: related items in the same section get tick-only boxes, joined to the lock
     const section = current.closest("section");
@@ -490,7 +528,7 @@
     clearTimeout(revertTimer);
     revertHome = null;
     selectedTop = el;
-    requestField(el.dataset.field || "white");
+    requestField(el.dataset.field || "black");
   }
   const STOP_MS = 60, SLOW = 0.12, SLOW_MS = 40, DWELL_MS = 400, DWELL_SLOW = 0.25;
   let preview = null; // { el, home, since, slowSince, live, timer }
@@ -553,7 +591,7 @@
       clearLead();
       clearTimeout(revertTimer);
       if (!top) { lock(el); return; }
-      if (el === selectedTop && root.dataset.field === (el.dataset.field || "white")) { cancelPreview(); revertHome = null; lock(el, { field: false }); return; }
+      if (el === selectedTop && root.dataset.field === (el.dataset.field || "black")) { cancelPreview(); revertHome = null; lock(el, { field: false }); return; }
       const home = preview ? preview.home : revertHome || current;
       revertHome = null;
       cancelPreview();
@@ -877,7 +915,9 @@
       ready = true;
       root.classList.add("dots-on");
       if (wallPitch) wallCells();
-      else paint();
+      // with the wall on, this canvas holds the very cells the wall will light: it is what shows
+      // until the wall's first frame arrives (.wall-live), and is hidden from then on
+      paint();
     }
 
     /* With the wall on, the name's lit cells are the wall's cells: the same grid, page-aligned,
@@ -914,7 +954,8 @@
       unlit = [];
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          if (cells[r * cols + c]) lit.push({ x: (c0 + c) * p + p / 2 - ox, y: (r0 + r) * p + p / 2 - oy, r: 0, k: 0 });
+          // r: the wall's own cell radius (its round mask is 0.4 of the pitch)
+          if (cells[r * cols + c]) lit.push({ x: (c0 + c) * p + p / 2 - ox, y: (r0 + r) * p + p / 2 - oy, r: p * 0.4, k: 0 });
         }
       }
     }
@@ -929,6 +970,18 @@
         if (x >= x0 && x <= x1 && oy + p.y > b) b = oy + p.y;
       }
       return b;
+    }
+
+    // is any lit cell of the name inside this rectangle (document px)?
+    function litIn(x0, y0, x1, y1) {
+      const r = canvas.getBoundingClientRect();
+      const ox = r.left + scrollX;
+      const oy = r.top + scrollY;
+      for (const p of lit) {
+        const x = ox + p.x, y = oy + p.y;
+        if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
+      }
+      return false;
     }
 
     // the name's lit cells as one rectangle, in document px (for keeping labels off it)
@@ -955,7 +1008,8 @@
         ctx.arc(p.x, p.y, gap * (0.14 + p.k * 0.12), 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
+      // standing in for the wall, the lit cells take its average level (each of its LEDs is 0.88 to 1)
+      ctx.globalAlpha = wallPitch ? 0.94 : 1;
       ctx.beginPath();
       for (const p of lit) {
         const r = p.r * (1 + p.k * 0.22);
@@ -963,6 +1017,7 @@
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       }
       ctx.fill();
+      ctx.globalAlpha = 1;
       // the bleed behind the lit dots is the same image, blurred by CSS
       gctx.setTransform(1, 0, 0, 1, 0, 0);
       gctx.clearRect(0, 0, glow.width, glow.height);
@@ -1048,7 +1103,7 @@
       return best ? { x: Math.round(best.x), y: Math.round(best.y), kind: "name" } : null;
     }
 
-    return { build, paint, anchor, mask, litBottom, bounds };
+    return { build, paint, anchor, mask, litBottom, litIn, bounds };
   })();
 
   /* ---------- the LED wall ---------- */
@@ -1089,7 +1144,7 @@
     let givePort = null; // hands the wall a port to the gaze worker, for its change map
     try {
       if (window.Worker && cells.transferControlToOffscreen) {
-        const worker = new Worker("wall-worker.js?v=20261013n39");
+        const worker = new Worker("wall-worker.js?v=20261126n43");
         worker.onmessage = (e) => committed(e.data);
         const oc = cells.transferControlToOffscreen();
         const ob = bloom.transferControlToOffscreen();
@@ -1126,6 +1181,7 @@
     let want = 0;
     let shown = null;
     let full = false;
+    let live = false;
 
     // with ?debug, the time each wall frame was delivered, for the smoothness checks in tools/
     const frameLog = location.search.includes("debug") ? (window.__wallFrames = []) : null;
@@ -1141,7 +1197,15 @@
         host.classList.toggle("gloss-mixed", m.mixed);
         return;
       }
-      if (m.type !== "committed" || m.rowStart === shown) return;
+      if (m.type !== "committed") return;
+      // the wall has drawn a frame that holds the name: from here it is the wall's name on screen,
+      // and the page's own copy of it (and the CSS dot screen) steps aside. Until then the copy
+      // stays, so the name is never missing while the worker starts.
+      if (!live && m.masks) {
+        live = true;
+        root.classList.add("wall-live");
+      }
+      if (m.rowStart === shown) return;
       shown = m.rowStart;
       host.style.setProperty("--top", `${shown * wallPitch}px`);
     }
@@ -1277,7 +1341,7 @@
     document.body.prepend(cloud);
     cloud.width = innerWidth;
     cloud.height = innerHeight;
-    const gw = new Worker("gaze-worker.js?v=20261013n39");
+    const gw = new Worker("gaze-worker.js?v=20261126n43");
     const oc = cloud.transferControlToOffscreen();
     const inkNow = () => getComputedStyle(root).getPropertyValue("--ink").trim();
     gw.postMessage({ type: "init", canvas: oc, N: 600, pitch: 8, ink: inkNow(), dyn: /[?&]dyn(?:[=&]|$)/.test(location.search) }, [oc]);
@@ -1484,6 +1548,10 @@
     }
 
     function show(m) {
+      // the first node appears where it is: the stepped jump is for a move from one fixation to
+      // the next, and the very first has nowhere to come from but the page's corner
+      const first = !cur;
+      if (first) for (const e of [now, nowFill, glow]) e.style.transition = "none";
       leaveGhost();
       // the box is the fixation marker, as in any scanpath: it widens with the uncertainty but only
       // gently, so it stays a mark; the exact 50% radius is printed beside it
@@ -1497,6 +1565,10 @@
       nowFill.style.setProperty("--f", `${fill}px`);
       nowFill.style.transform = `translate(${Math.round(m.x - fill / 2)}px, ${Math.round(m.y - fill / 2)}px)`;
       glow.style.transform = `translate(${Math.round(m.x)}px, ${Math.round(m.y)}px)`;
+      if (first) {
+        void now.offsetWidth;
+        for (const e of [now, nowFill, glow]) e.style.transition = "";
+      }
       // the square starts small and grows in steps for as long as the fixation holds
       if (dwell) dwell.cancel();
       dwell = nowFill.animate([{ scale: 0.35 }, { scale: 1 }], { duration: 360, easing: "steps(4, end)", fill: "forwards" });
@@ -1591,7 +1663,7 @@
     function startNeural() {
       let worker;
       try {
-        worker = new Worker("saliency-worker.js?v=20261013n39", { type: "module" });
+        worker = new Worker("saliency-worker.js?v=20261126n43", { type: "module" });
       } catch (err) {
         return;
       }
@@ -1701,7 +1773,7 @@
 
   function initialTarget() {
     const key = fragmentKey();
-    return targets.find((t) => t.dataset.key === key) || targets[0];
+    return targets.find((t) => t.dataset.key === key) || targets.find((t) => t.dataset.key === "github") || targets[0];
   }
 
   function start() {
@@ -1716,7 +1788,12 @@
     if (gaze) gaze.start();
     const first = initialTarget();
     current = null;
+    // the default lock is simply there when the page appears: placed in one go, with no stepped
+    // travel in from the page's corner (that travel belongs to a lock moving between targets)
+    lockBox.style.transition = "none";
     lock(first);
+    void lockBox.offsetWidth;
+    lockBox.style.transition = "";
     if (first.closest(".stage") === null) first.scrollIntoView({ block: "center" });
     settleUntil = performance.now() + 700;
     started = true;

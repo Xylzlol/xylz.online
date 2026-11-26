@@ -3,15 +3,16 @@
    OffscreenCanvas the page handed over); and the fixation-like decision of when the tracker jumps.
    The page only hears about real jumps. With no input for 1.5s the loop stops and the picture holds
    still; any input wakes it. */
-importScripts("gaze.js?v=20261013n39");
+importScripts("gaze.js?v=20261126n43");
 const createParticles = self.createGaze;
-importScripts("gaze-net.js?v=20261013n39");
+importScripts("gaze-net.js?v=20261126n43");
 const createNet = self.createGaze;
-importScripts("gaze-dyn.js?v=20261013n39");
+importScripts("gaze-dyn.js?v=20261126n43");
 // the moving-content layer runs only when the page asks for it (?dyn), until its certificate passes
 self.GAZE_DYN = false;
 let netReady = null; // a promise of the parsed weights, or null when they failed
-netReady = fetch("gaze-net.bin?v=20261013n39").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+let netState = null; // null while the weights load, then true (the learned model) or false (the particle filter stands in)
+netReady = fetch("gaze-net.bin?v=20261126n43").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
   .then((buf) => { createNet.setNet(createNet.parse(buf)); return true; }).catch(() => false);
 
 let g = null;
@@ -91,7 +92,11 @@ function loop(now) {
   g.step(now);
   // going still: the last picture and the last fixation must agree, so a pending jump is made now
   const stopping = now - lastInput > IDLE_MS;
-  if (stopping || now - lastDraw >= 33) {
+  // Nothing is drawn or reported before there is an estimate: not while the weights are still
+  // loading (the model is not chosen yet), and not from the learned model until the pointer has
+  // moved (it reads the pointer; until then it holds a start value, not a reading).
+  const has = netState !== null && (!g.ready || g.ready());
+  if (has && (stopping || now - lastDraw >= 33)) {
     lastDraw = now;
     const est = g.estimate();
     draw(est);
@@ -156,8 +161,10 @@ onmessage = (e) => {
       // message usually arrives after the weights, and a late load swaps the model in then
       g = createParticles(m.N);
       netReady.then((ok) => {
+        netState = ok;
         postMessage({ type: "model", net: ok });
-        if (!ok) return;
+        // the particle filter stays: it may show its estimate from here on
+        if (!ok) { wake(); return; }
         const last = g;
         g = createNet(m.N);
         if (lastLayout) g.layout(lastLayout);

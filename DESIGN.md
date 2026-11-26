@@ -19,10 +19,10 @@ colors:
 typography:
   display:
     fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "clamp(4.5rem, 20vw, 6rem)"
+    fontSize: "calc(100cqi / 2.153)"
     fontWeight: 900
     lineHeight: 0.8
-    letterSpacing: "-0.03em"
+    letterSpacing: "0"
     fontVariation: "'wdth' 100"
   headline:
     fontFamily: "Archivo, system-ui, sans-serif"
@@ -122,11 +122,16 @@ components:
     size: "26px"
   wall-cell:
     rounded: "{rounded.light}"
-  list-button:
-    backgroundColor: "#F0F0F0"
-    textColor: "#000000"
-    rounded: "{rounded.none}"
-    padding: "0.25em 0.5em"
+  list-callout:
+    backgroundColor: "#1B1B1F"
+    textColor: "#ECECEF"
+    rounded: "12px"
+    padding: "10px 10px 10px 14px"
+  list-callout-button:
+    backgroundColor: "#F4CC3A"
+    textColor: "#141414"
+    rounded: "8px"
+    padding: "9px 14px"
   skip-link:
     backgroundColor: "{colors.deep-black}"
     textColor: "{colors.blown-white}"
@@ -160,8 +165,8 @@ The world rejects the researcher default of a dark terminal bio over a row of li
 Four saturated-or-blown fields, each paired with a single ink and a gap colour, plus derived soft and faint inks and a per-field bokeh light.
 
 ### Primary
-- **Blown White** (blown-white): the default field and the field for the Immunefi profile. Also the ink on the black field.
-- **Deep Black** (deep-black): the ink on white, sky and magenta, and the field for GitHub. On the black field the ink inverts to Blown White.
+- **Blown White** (blown-white): the field for the Immunefi profile. Also the ink on the black field.
+- **Deep Black** (deep-black): the ink on white, sky and magenta, and the field for GitHub. On the black field the ink inverts to Blown White. Since 2026-11-05 it is also the field the page opens in: GitHub is the default lock (it was Immunefi and white before).
 
 ### Secondary
 - **Pale Sky** (pale-sky): the field for everything that lives on this page: Public work, the ENS competition and its reports.
@@ -194,13 +199,13 @@ Four saturated-or-blown fields, each paired with a single ink and a gap colour, 
 **Character:** one grotesque family stretched across its width axis does all the voices: condensed 62% for section headlines, normal width for the name and running text, wide 112% for labels, captions and destination names. Kerning on, optimizeLegibility.
 
 ### Hierarchy
-- **Display** (900, clamp(4.5rem, 20vw, 6rem), 0.8, -0.03em): the name "xylz" only. With JavaScript it is drawn by the LED wall as lit cells at the h1's width; the text stays in the DOM, visually hidden, for assistive tech and as the no-script fallback.
+- **Display** (900, 100cqi / 2.153, 0.8, no tracking): the name "xylz" only. With JavaScript it is drawn by the LED wall as lit cells at the h1's width; the text stays in the DOM, visually hidden, for assistive tech and as the no-script fallback. Until the wall draws it, and without JavaScript, the text is set in the very place and size the LED name takes (2026-11-09): "xylz" at 1em is 2.153em wide, its ink runs 0.734em above the baseline and 0.219em below, and at a line-height of 0.8 the baseline sits 0.734em down, so the h1 (a size container) gives it a font size of its own width / 2.153 and a height of 0.953em, and nothing on the stage moves when the wall takes over. It uses its own @font-face of the same file with font-display: block ("Archivo Name"), so the name is never set large in a system font. Without container units it falls back to clamp(4.5rem, 20vw, 6rem) at -0.03em.
 - **Headline** (800, width 62%, clamp(3rem, 8.5vw, 6rem), 0.9, -0.02em): section headings ("Public work", "Elsewhere"). They are also the wire anchors for their section.
 - **Title Large** (800, width 112%, clamp(1.75rem, 4vw, 3rem), -0.01em): the closing profile links.
 - **Title** (800, width 112%, clamp(1.25rem, 2.1vw, 1.8rem), 1.1, -0.01em): destination names in the first viewport.
-- **Report Title** (600, clamp(1.125rem, 1.5vw, 1.3rem), 1.3, max 46ch, text-wrap pretty): published report titles.
+- **Report Title** (600, clamp(1.125rem, 1.5vw, 1.3rem), 1.3, max 46ch, text-wrap balance): published report titles. A hyphenated word in a title stays in one piece (a word joiner, U+2060, after its hyphen).
 - **Caption** (700, width 112%, clamp(1rem, 1.25vw, 1.2rem), 1.3): the line under the name.
-- **Body Lead** (450, 1.125rem, max 30ch): the competition summary; the tally line uses the same size at 700.
+- **Body Lead** (450, 1.125rem, max 30ch, text-wrap balance): the competition summary; the tally line uses the same size at 700. Dates and counts keep their number (no-break spaces: "14 September 2026", "1 medium").
 - **Body** (450, 1.0625rem, 1.5): running text; long lines held to 52 to 60ch.
 - **Note** (500, 0.9375rem, Soft Ink, tabular numerals): notes under destinations and report metadata. A severity word inside metadata steps up to 800, width 112%, full ink.
 - **Label** (700, width 112%, 0.8125rem, line-height 1): tracker destination captions and rail labels. Sentence or lower case as written; never uppercased.
@@ -214,12 +219,12 @@ Four saturated-or-blown fields, each paired with a single ink and a gap colour, 
 
 The page is a single column of three sections on a fluid gutter (clamp(20px, 4.2vw, 64px)) with vertical section padding of one step (clamp(56px, 9vw, 136px)). On wide screens every section reserves 110px on the right for the rail. The LED wall spans the full document width behind all of it; its pitch is the viewport width / 170, held to 6 to 9px.
 
-- **Stage (first viewport):** at least 100svh, a three-row grid: the name, the caption, then the destinations pushed to the bottom. The name is left-aligned and sized by width, min(100%, 74vw, max(300px, (100svh - 330px) x 2.8)), so on short screens the destinations stay inside the first viewport. Destinations sit in four equal columns with a gap of clamp(16px, 2.4vw, 40px), each topped by a 1px rule.
+- **Stage (first viewport):** at least 100svh, a three-row grid: the name, the caption, then the destinations pushed to the bottom. Its gaps are named on .stage: --name-gap clamp(8px, 3vh, 40px), --caption-gap clamp(22px, 3.5vh, 40px), --targets-gap clamp(40px, 7vh, 96px), --row (the caption's line plus the destinations' row: 136px, 114px from 1360px up where every note fits one line). The name is left-aligned and sized by width, min(100%, 74vw, max(300px, --name-room x 2.259)): its box is 0.4427 as tall as wide, and --name-room is the height left for it, 100svh - 1.5 gutters - the three gaps - --row. So on a short screen the bottom padding gives up at most half of itself and then the name gives up width; the destinations end at least half a gutter above the fold. (Until 2026-11-09 this was (100svh - 330px) x 2.8, which took the name for flatter than it is: at 1536 x 730 the destinations' notes were 36px below the fold, at 1366 x 650 they touched the edge.) Destinations sit in four equal columns with a gap of clamp(16px, 2.4vw, 40px), each topped by a 1px rule; the outward arrow in a note never starts a line by itself.
 - **Public work:** a 5fr / 7fr grid (gap clamp(32px, 6vw, 112px)): competition summary on the left, published reports on the right as a ruled list (a rule above each row, and one below the last).
 - **Elsewhere:** a wrapping row of large profile links. The section closes the page; there is no footer. (The artist concept marker was removed on 2026-10-12 at the user's request; the artist route is not on the page for now.)
 - **Name echo:** the 2.4x echo starts 10% of the viewport width left of the name and 92% of a viewport down, so it peeks in at the bottom of the first screen and rises behind Public work and Elsewhere.
 - **Rail:** fixed, vertically centred, clamp(12px, 1.6vw, 28px) from the right edge, items 22px apart, one 1px vertical rule on its right edge.
-- **Responsive (860px and below):** the rail is hidden and its 110px reserve released; the name takes the full width; destinations fall to two columns; the public-work grid becomes one column; the stage loses its wire (the lock still lands, its caption moves inside the lock's top-right corner). **420px and below:** destinations stack in one column with no row gap, each still separated by its rule.
+- **Responsive (860px and below):** the rail is hidden and its 110px reserve released; the demonlist callout takes a row of its own above the name (the stage is a four-row grid there, so it makes exactly the room the callout needs); the name takes the full width unless the height is short, min(100%, max(240px, --name-room x 2.259)), where --name-room is 100svh less the callout's row (71px), the gaps, the caption's line, two rows of destinations (184px) and half the bottom padding; --targets-gap starts at 24px; destinations fall to two columns; the public-work grid becomes one column; the stage loses its wire (the lock still lands, its caption moves inside the lock's top-right corner). **420px and below:** destinations stack in one column with no row gap, each still separated by its rule; --name-room counts four stacked destinations (340px) and --targets-gap is clamp(20px, 5vh, 96px). Measured 2026-11-09 with touch emulation: all four destinations inside the first screen at 430 x 932, 390 x 844, 375 x 667, 360 x 740, 360 x 640 and 320 x 640; at 320 x 568 and on a phone on its side (844 x 390, 740 x 360) the first screen holds the name and the first destinations only.
 
 ### Named Rules
 **The Destinations In View Rule.** On any viewport, the four destinations are reachable in the first screen; the name gives up width before the destinations give up the fold.
@@ -263,12 +268,12 @@ The core interactive unit: a real link the tracker can lock onto.
 
 ### Tracker Lock (signature)
 - **Box:** 1px ink outline around the target, padded 8px (horizontally only on ruled targets), with four 7px filled corner squares offset 4px out.
-- **Jump:** position and size move in 110ms, 3 steps, never eased.
+- **Jump:** position and size move in 110ms, 3 steps, never eased. The default lock at load does not jump: it is placed in one go, already on its target when the page appears (until 2026-11-09 it travelled in from the page's top-left corner).
 - **Lit patch:** the wall cells inside the lock box rise 0.08 above their unlit level, so the lock reads on the wall as well as in line-work.
 - **Afterimage:** the box it left stays behind as a 1px box with corner squares, sinking from 45% to 0 over 700ms; at most four on screen.
 - **Wire:** a 1px line from a tracked point to the lock's top corner. On the stage the tracked point is a real lit cell of the name; in sections it is the end of the section heading (a diagonal) or a drop 12px under it. Both ends carry a node: a 15px outline square around a 7px filled one.
 - **Related items:** listed relations in the same section get tick-only boxes (four 5px corner squares, no outline) at 45%, joined corner-to-corner to the lock by 45% wires with nodes. Side-by-side boxes join top corner to top corner so the wire stays above the text. A related wire shorter than 48px is not drawn.
-- **Destination caption:** Label type, printed 14px off the tracked point on the side the wire does not leave from (on the stage, also clear of the name's lit cells by 16px); with no wire, inside the lock's top-right corner at 12px inset. The text is the destination itself ("immunefi.com/profile/xylz", "github.com/Xylzlol", "x.com/xylz__1", "reports.immunefi.com, #92963", "on this page").
+- **Destination caption:** Label type, printed 14px off the tracked point on the side the wire does not leave from (on the stage, also clear of the name's lit cells by 16px); with no wire, inside the lock's top-right corner at 12px inset. A spot is taken only if it is clear: 8px of air to every other block of text and to the locked target's own words, 6px to the name's lit cells and to the wire, inside the page. Where the first spot is not clear (from about 1100px down the line under the name is in the way), the caption tries, in order: the other side of the tracked point; above the lock's top edge, 12px up, at the end the wire does not land on; inside the lock's top-right corner; under the lock. It never prints over the target's own name (it did at 861 to 1100px until 2026-11-09). The text is the destination itself ("immunefi.com/profile/xylz", "github.com/Xylzlol", "x.com/xylz__1", "reports.immunefi.com, #92963", "on this page").
 - **Scroll pick-up:** when the locked item leaves the viewport, the lock moves to the first target of the section most in view (over 35% visible).
 
 ### LED Wall (signature)
@@ -287,11 +292,13 @@ One panel of LED cells behind the whole page, drawn on a 2D canvas (no WebGL).
 - **Field changes:** only the four destinations at the top change the field and pour; every other lock keeps the colour it finds (user, 2026-10-12: no snapping when scrolling or hovering lower down).
 - **Pour continuity:** the wall's gaps are drawn per cell by the wall itself (wall-gaps layer), so they pour with the cells; each cell remembers which field it shows, so a new pour mid-pour starts from what is on screen; re-centring the panel while scrolling shifts the pour, trails and fluid by the same rows instead of resetting them; blocks of text keep their colour until the pour reaches their centre (arrival times reported by the worker).
 - **Neural gaze prior (saliency-worker.js, models/ui_saliency.onnx):** UNISAL (3.7M parameters) fine-tuned on UEyes webpage and desktop eye-tracking (3s heatmaps), weights stored int8 per output channel and dequantised at load (3.5MB, 3.1MB brotli; held-out webpage CC 0.623 vs 0.622 at fp32), run by self-hosted ONNX Runtime Web (CPU, one worker thread, ~110 to 150ms per pass). The viewport picture reaches the worker as a transferred ImageBitmap. Skipped when data saving is on. The page draws a 448×288 picture of the current viewport (field colour, the name's lit cells, rules, the lock box, every visible word in its own font, width and colour) and the worker returns a 112×72 probability map whenever the view changes (scroll, resize, new lock, field). The map is the gaze filter's saccade target distribution (80% of non-reading saccades; landing on a text line starts the reading model there) and a weak prior on every hypothesis (weight × (map+0.05)^0.25 per 100ms). Loaded only on fine pointers with 4+ cores, after idle; otherwise the layout heuristics stand in. Held-out UEyes test, webpages: CC 0.331 → 0.620, NSS 0.87 → 1.59, KLD 1.45 → 0.79 (pretrained → fine-tuned). Attribution and licences in models/ATTRIBUTION.txt. Training code in ml/ (not shipped).
+- **No estimate, no node (2026-11-09):** the gaze worker shows nothing before there is an estimate. While the learned model's weights load, no model is chosen yet; once it is in, it reads the pointer, so until the pointer has moved it holds only a start value (the middle of a default 1440 x 900 screen, 50% radius 400px), which is not a reading and is neither drawn nor printed. (It was: every visitor got a box at x:720 y:450 at load, on the name's l at 1440 x 900 and on its y at 1920 x 1080, cutting a square out of the letter.) The first node appears where it is, without the stepped jump, which would have started from the page's corner. If the weights fail, the particle filter shows its prior-based estimate as before.
 - **Gaze display:** only cells holding at least 15% of the densest cell's mass are drawn, so the cloud reads as a prediction rather than noise across the page. The scanpath elements (six ghost slots, the current node, its glow and one echo) are made once and reused; a jump only moves, resizes and fades them. They are DOM elements in the tracker (which has no stacking context of its own, so each square's difference blend reaches the page behind it).
 - **Fluid (pointer):** a stable-fluids solver (semi-Lagrangian advection, 18 Jacobi pressure iterations, damping 0.982) on a grid at half the cell resolution. Pointer movement over the panel adds velocity; each cell's sampling position rides the flow (displacement damped 0.972 per step), so the name smears and curls under the pointer and springs back. Runs only while the flow has energy. No flow is fired at selections.
 - **Rest:** the wall renders only while something changes and stops 450ms after the last change (and while the tab is hidden). At rest it is a still image.
 - **Runtime:** in a worker on an OffscreenCanvas where available, otherwise the same code on the main thread.
-- **Fallbacks:** with no wall, the name is drawn on its own canvas as an LED dot panel (lit cells radius 0.42 x pitch, unlit cells at 9% ink) and the middle plane is the CSS dot screen (1px Faint Ink dots on a 10px grid, drifting at a third of the scroll). Without JavaScript the name is plain Archivo 900.
+- **Fallbacks:** with no wall, the name is drawn on its own canvas as an LED dot panel (lit cells radius 0.42 x pitch, unlit cells at 9% ink) and the middle plane is the CSS dot screen (1px Faint Ink dots on a 10px grid, drifting at a third of the scroll). Without JavaScript the name is plain Archivo 900, at the LED name's size.
+- **Start:** the name is on screen from the first paint. Before the scripts run it is the plain text; from start() until the wall's first frame the page's own canvas shows the very cells the wall will light (the wall's grid, radius 0.4 x pitch, at 0.94 ink) over the CSS dot screen; the wall reports with each frame how many times it has been sent the name, and on the first frame that holds it the page adds .wall-live, which hides that canvas and the dot screen. (Until 2026-11-09 both were hidden as soon as the wall was set up, so the name was missing until the worker had started.)
 
 ### Reticle
 The pointer is tracked too: a 26px square of four open 7px 1px corner brackets, snapped to a 2px grid and moved in 50ms steps (20 samples a second). Hidden over a target (the lock takes over) and for touch.
@@ -303,7 +310,7 @@ Three items (xylz, public work, elsewhere), right-aligned, Label type in Soft In
 Condensed 62% Headline, fit to its text, doubling as the wire anchor for its section.
 
 ### Demonlist Note
-The demonlist moved from the root of xylz.online to /list. A note in the empty corner above the name, for every visitor: "Looking for the demonlist?" in Label type and the list's own button (its .button-54: Open Sans falling back to Arial, 11px caps spaced 2px, #F0F0F0, a 2px black border, a black shadow stepped out 1 to 3px, rgb(200,200,205) on hover where hover exists, pressed flat) with its 16px pixel banana, reading "xylz.online/list". It keeps those colours in every field. Below 860px the stage makes 52px of room for it, below 420px 70px (it wraps to two lines). Nothing else on the page mentions the list (user, 2026-10-12); old list URLs are handled by server redirects on xylz.online. (Until 2026-10-13 it was meant for returning list visitors only, but a display rule overrode its hidden attribute, so everyone saw it; the user chose to keep it on that basis, and it is now shown to all on purpose.)
+The demonlist moved from the root of xylz.online to /list. A callout in the empty corner above the name, for every visitor, in the list's own look since 2026-11-05 (the list is now dark with a banana-yellow accent): one link, #1B1B1F with a 1px #2F2F37 border, 12px corners and a soft shadow, holding the list's 20px pixel banana, "Looking for the demonlist?" (15px, 700, white) over "The Challenge List lives at xylz.online/list" (13px, #A6A6AE), and a yellow button "Open the list" (#F4CC3A, #141414 text, 8px corners; lighter on hover, the border turns yellow). It keeps those colours in every field, a piece of the other site: the one place on the page with round corners, a shadow and a second colour. Above 860px it floats in the corner, 59px tall; where the name is under 740px wide (windows up to 1000px wide, or up to 640px tall) the name starts 12px below it so its l never stands under the callout. At 860px and below it takes its own row; at 520px and below it spans the screen and drops its second line; at 360px and below it tightens (14px question, 13px button) so the question stays on two lines. Nothing else on the page mentions the list (user, 2026-10-12); old list URLs are handled by server redirects on xylz.online. (Until 2026-10-13 it was meant for returning list visitors only, but a display rule overrode its hidden attribute, so everyone saw it; the user chose to keep it on that basis, and it is now shown to all on purpose.)
 
 ### Touch
 On a touch device (main.js adds .touch-ui from (hover: none) and (pointer: coarse), and from the last pointer used, so a touch laptop switches as it is used) the four destinations are selected and opened in two steps, because a finger going down on them is usually a scroll starting: a touch-down does nothing; a tap selects (the lock, the pour, the caption); only the selected destination shows an "open" control (Label type, 1px ink border, at least 80 x 44px, inverting while pressed; "go" with a down arrow for Public work) and only that opens it. Mouse and pen keep the hover preview and press-to-commit; Enter and assistive activation (a click with no pointer) open at once. Scrolling never moves the lock on touch. The tracker's caption steps aside on touch (the destination's own note names it and the control sits where the caption would). Below 860px the name shrinks with the viewport height (a phone on its side keeps the destinations in view). Checked by tools/touch_test.py (12 scenarios: scrolls starting on each destination, a hesitant scroll, a fast swipe stopped by a tap, scrolling across Elsewhere, tap selects, open opens, Public work's go jumps, the load-time selection is safe, activation without a pointer, control size) and tools/mobile_shots.py (390, 320, 844 x 390 landscape, 700 tablet; no horizontal overflow).
